@@ -133,32 +133,68 @@ function FloatingSparkles() {
   )
 }
 
+// Typewriter Text Component
+function TypewriterText({ text, speed = 50, onComplete, className = "" }) {
+  const [displayText, setDisplayText] = useState('')
+  const [currentIndex, setCurrentIndex] = useState(0)
+
+  useEffect(() => {
+    if (currentIndex < text.length) {
+      const timeout = setTimeout(() => {
+        setDisplayText(prev => prev + text[currentIndex])
+        setCurrentIndex(prev => prev + 1)
+      }, speed)
+      return () => clearTimeout(timeout)
+    } else if (onComplete) {
+      onComplete()
+    }
+  }, [currentIndex, text, speed, onComplete])
+
+  return <span className={className}>{displayText}</span>
+}
+
 // Landing Page Component
 function LandingPage({ textIndex, showButton, onStart }) {
-  const texts = [
-    "",
-    "Hiii Mamma",
-    "Ready for a tiny love challenge?",
-    "Only my cutest girl can unlock what's inside"
-  ]
+  const [showTypewriter1, setShowTypewriter1] = useState(false)
+  const [showTypewriter2, setShowTypewriter2] = useState(false)
+  const [showTypewriter3, setShowTypewriter3] = useState(false)
+
+  useEffect(() => {
+    if (textIndex >= 1) setShowTypewriter1(true)
+    if (textIndex >= 2) setTimeout(() => setShowTypewriter2(true), 300)
+    if (textIndex >= 3) setTimeout(() => setShowTypewriter3(true), 300)
+  }, [textIndex])
 
   return (
     <div className="landing-page">
       <div className="intro-text">
         {textIndex >= 1 && (
-          <h1 className="fade-in-text">{texts[1]}</h1>
+          <h1 className="smooth-slide-up">
+            {showTypewriter1 && (
+              <TypewriterText text="Hiii Mamma" speed={80} />
+            )}
+          </h1>
         )}
         {textIndex >= 2 && (
-          <h2 className="fade-in-text delay-1">{texts[2]}</h2>
+          <h2 className="smooth-slide-up delay-1">
+            {showTypewriter2 && (
+              <TypewriterText text="Ready for a tiny love challenge?" speed={50} />
+            )}
+          </h2>
         )}
         {textIndex >= 3 && (
-          <h3 className="fade-in-text delay-2">{texts[3]}</h3>
+          <h3 className="smooth-slide-up delay-2">
+            {showTypewriter3 && (
+              <TypewriterText text="Only my cutest girl can unlock what's inside" speed={45} />
+            )}
+          </h3>
         )}
       </div>
       
       {showButton && (
-        <button className="glow-button fade-in-button" onClick={onStart}>
-          Start the Love Game 💕
+        <button className="glow-button smooth-pop-in" onClick={onStart}>
+          <HeartIcon size={20} className="button-icon" />
+          Start the Love Game
         </button>
       )}
     </div>
@@ -179,13 +215,31 @@ function MemoryGame({ onComplete }) {
   const [showWin, setShowWin] = useState(false)
   const [startTime, setStartTime] = useState(null)
   const [endTime, setEndTime] = useState(null)
+  const [usedMessages, setUsedMessages] = useState([])
+  const [messageQueue, setMessageQueue] = useState([])
 
   const matchMessages = [
-    "Awww you're my smart mamma",
-    "Oii that's my babyyy",
-    "Stop being so perfect",
-    "My cutie is winning",
-    "Too cute, too smart, too mine"
+    "Why are you being this cute while playing",
+    "Okay stop, you are making me fall harder",
+    "This game was supposed to be easy, not this adorable",
+    "I swear you look extra cute right now",
+    "Are you blushing or is it just me",
+    "Every move you make is distracting me",
+    "How are you this perfect and still mine",
+    "I should stop the game and kiss you instead",
+    "You are winning the game and my heart",
+    "Please slow down, my heart cant handle this",
+    "I love how focused you look right now",
+    "This is unfair, you are too cute to compete with",
+    "I know that smile, dont deny it",
+    "You are enjoying this way too much and I love it",
+    "Okay, you definitely know you are cute"
+  ]
+
+  const specialMessages = [
+    "Almost there… my heart is getting nervous",
+    "Last few moves… dont make me blush more",
+    "Careful now, something special is waiting"
   ]
 
   useEffect(() => {
@@ -194,6 +248,10 @@ function MemoryGame({ onComplete }) {
       .map((text, index) => ({ id: index, text, matched: false }))
     setCards(shuffled)
     setStartTime(Date.now())
+    
+    // Initialize shuffled message queue
+    const shuffledMessages = [...matchMessages].sort(() => Math.random() - 0.5)
+    setMessageQueue(shuffledMessages)
   }, [])
 
   useEffect(() => {
@@ -214,9 +272,32 @@ function MemoryGame({ onComplete }) {
     if (newFlipped.length === 2) {
       const [first, second] = newFlipped
       if (cards[first].text === cards[second].text) {
-        setMatched([...matched, cards[first].text])
-        setMessage(matchMessages[Math.floor(Math.random() * matchMessages.length)])
-        setTimeout(() => setMessage(''), 2000)
+        const newMatched = [...matched, cards[first].text]
+        setMatched(newMatched)
+        
+        // Select message intelligently (no repeats)
+        let selectedMessage
+        const matchesRemaining = cardPairs.length - newMatched.length
+        
+        // Special messages for last 2 matches
+        if (matchesRemaining <= 2 && matchesRemaining > 0) {
+          selectedMessage = specialMessages[Math.floor(Math.random() * specialMessages.length)]
+        } else {
+          // Get next message from queue
+          if (messageQueue.length === 0) {
+            // Reshuffle when all messages used
+            const reshuffled = [...matchMessages].sort(() => Math.random() - 0.5)
+            setMessageQueue(reshuffled)
+            selectedMessage = reshuffled[0]
+            setMessageQueue(reshuffled.slice(1))
+          } else {
+            selectedMessage = messageQueue[0]
+            setMessageQueue(messageQueue.slice(1))
+          }
+        }
+        
+        setMessage(selectedMessage)
+        setTimeout(() => setMessage(''), 2500)
         setFlipped([])
       } else {
         setTimeout(() => setFlipped([]), 1000)
@@ -228,36 +309,7 @@ function MemoryGame({ onComplete }) {
     const timeTaken = endTime && startTime ? Math.floor((endTime - startTime) / 1000) : 0
     
     return (
-      <div className="win-screen">
-        <div className="heart-burst">
-          {Array.from({ length: 30 }, (_, i) => (
-            <div key={i} className="burst-heart" style={{
-              '--angle': `${(360 / 30) * i}deg`,
-              animationDelay: `${i * 0.03}s`
-            }}>
-              <HeartIcon size={24} />
-            </div>
-          ))}
-        </div>
-        <h1 className="win-title">YAYYY Mamma you did it!</h1>
-        <div className="win-stats">
-          <div className="stat-badge">
-            <HeartIcon size={32} className="stat-icon" />
-            <p className="stat-label">Mamma's Speed</p>
-            <p className="stat-value">{timeTaken} seconds</p>
-          </div>
-          <div className="stat-badge certified">
-            <span className="trophy-icon">🏆</span>
-            <p className="stat-label">Certified</p>
-            <p className="stat-value">Smartest Cutie Award</p>
-          </div>
-        </div>
-        <h2 className="win-subtitle">Now you unlocked something special...</h2>
-        <button className="glow-button" onClick={onComplete}>
-          <HeartIcon size={20} className="button-icon" />
-          Open My Heart
-        </button>
-      </div>
+      <WinScreen timeTaken={timeTaken} onComplete={onComplete} />
     )
   }
 
@@ -293,6 +345,79 @@ function MemoryGame({ onComplete }) {
           <HeartIcon size={24} className="message-icon" />
           {message}
         </div>
+      )}
+    </div>
+  )
+}
+
+// Win Screen Component with Staggered Animation
+function WinScreen({ timeTaken, onComplete }) {
+  const [lineIndex, setLineIndex] = useState(0)
+  const [showStats, setShowStats] = useState(false)
+  const [showButton, setShowButton] = useState(false)
+
+  useEffect(() => {
+    const timers = [
+      setTimeout(() => setLineIndex(1), 800),
+      setTimeout(() => setShowStats(true), 1800),
+      setTimeout(() => setLineIndex(2), 2800),
+      setTimeout(() => setLineIndex(3), 3800),
+      setTimeout(() => setShowButton(true), 4600),
+    ]
+    return () => timers.forEach(clearTimeout)
+  }, [])
+
+  return (
+    <div className="win-screen">
+      <div className="heart-burst">
+        {Array.from({ length: 30 }, (_, i) => (
+          <div key={i} className="burst-heart" style={{
+            '--angle': `${(360 / 30) * i}deg`,
+            animationDelay: `${i * 0.03}s`
+          }}>
+            <HeartIcon size={24} />
+          </div>
+        ))}
+      </div>
+      
+      {lineIndex >= 1 && (
+        <h1 className="win-title staggered-line">
+          YAYYY <span className="heartbeat-word">Mamma</span> you did it!
+        </h1>
+      )}
+      
+      {showStats && (
+        <div className="win-stats smooth-pop-in">
+          <div className="stat-badge">
+            <HeartIcon size={32} className="stat-icon" />
+            <p className="stat-label">Mamma's Speed</p>
+            <p className="stat-value">{timeTaken} seconds</p>
+          </div>
+          <div className="stat-badge certified">
+            <span className="trophy-icon">🏆</span>
+            <p className="stat-label">Certified</p>
+            <p className="stat-value">Smartest Cutie Award</p>
+          </div>
+        </div>
+      )}
+      
+      {lineIndex >= 2 && (
+        <h2 className="win-subtitle staggered-line">
+          Now you unlocked something <span className="heartbeat-word">special</span>...
+        </h2>
+      )}
+      
+      {lineIndex >= 3 && (
+        <p className="win-question staggered-line">
+          Are you ready?
+        </p>
+      )}
+      
+      {showButton && (
+        <button className="glow-button smooth-pop-in" onClick={onComplete}>
+          <HeartIcon size={20} className="button-icon" />
+          Open My Heart
+        </button>
       )}
     </div>
   )
@@ -383,19 +508,21 @@ function ProposalPage({ onYes }) {
   return (
     <div className="proposal-page">
       <div className="proposal-content">
-        <h1 className="proposal-title">
+        <h1 className="proposal-title smooth-slide-up">
           <span className="title-icon">🎊</span>
-          CONGRATULATIONS MAMMA
+          CONGRATULATIONS <span className="heartbeat-word">MAMMA</span>
           <span className="title-icon">🎊</span>
         </h1>
-        <h2 className="proposal-subtitle">You officially unlocked my heart...</h2>
+        <h2 className="proposal-subtitle smooth-slide-up delay-1">
+          You officially unlocked my <span className="heartbeat-word">heart</span>...
+        </h2>
         
         <div className="proposal-question">
-          <h1 className="big-question">
-            Will you be my Valentine?
+          <h1 className="big-question smooth-slide-up delay-2">
+            Will you be my <span className="heartbeat-word">Valentine</span>?
             <HeartIcon size={50} className="question-heart" />
           </h1>
-          <p className="flirty-line">Not just this Valentine... but every Valentine with me</p>
+          <p className="flirty-line smooth-slide-up delay-2">Not just this Valentine... but every Valentine with me</p>
         </div>
 
         <div className="button-container">
@@ -506,11 +633,11 @@ function CelebrationPage({ onPlayAgain, onProposalAgain, onShowFinal }) {
 
       <div className="celebration-content">
         <h1 className="celebration-title bounce-in">
-          YAYYYY THANK YOU BABYYY
+          YAYYYY THANK YOU <span className="heartbeat-word">BABYYY</span>
           <span className="celebration-emoji">🎉</span>
         </h1>
-        <h2 className="celebration-subtitle fade-in-slow">
-          I knew you were mine
+        <h2 className="celebration-subtitle smooth-slide-up">
+          I knew you were <span className="heartbeat-word">mine</span>
           <HeartIcon size={32} className="subtitle-heart" />
         </h2>
 
@@ -562,20 +689,20 @@ function FinalMessage({ onClose }) {
   return (
     <div className="final-message-page">
       <div className="love-note-card">
-        <div className="card-header">
+        <div className="card-header smooth-pop-in">
           <HeartIcon size={60} className="card-heart-icon" />
           <h2 className="card-title">One Last Thing...</h2>
         </div>
         
         <div className="card-body">
           <p className="love-paragraph">
-            Mamma, you are the most special person in my life.
+            <span className="heartbeat-word">Mamma</span>, you are the most special person in my life.
           </p>
           <p className="love-paragraph">
             You make my world feel warm, safe, and beautiful.
           </p>
           <p className="love-paragraph">
-            I don't need a special day to love you,
+            I don't need a special day to <span className="heartbeat-word">love</span> you,
           </p>
           <p className="love-paragraph">
             but I will still choose you every single day.
@@ -583,7 +710,7 @@ function FinalMessage({ onClose }) {
           
           <div className="signature">
             <HeartIcon size={24} className="signature-heart" />
-            <p className="signature-text">Happy Valentine's Day, my love.</p>
+            <p className="signature-text">Happy Valentine's Day, my <span className="heartbeat-word">love</span>.</p>
             <HeartIcon size={24} className="signature-heart" />
           </div>
         </div>
